@@ -2,7 +2,7 @@
 
 Book-Keep is a small family payment tracker for monthly collections from
 Felicia, Michel, Mark, Martin, and Maurice. It starts tracking from May 2026
-and stores payment records in Supabase.
+and stores payment records in Neon Postgres.
 
 ## Getting Started
 
@@ -21,8 +21,7 @@ cp .env.example .env.local
 Fill in:
 
 ```bash
-SUPABASE_URL="https://your-project.supabase.co"
-SUPABASE_ANON_KEY="your-supabase-anon-key"
+DATABASE_URL="postgresql://..."
 STATUS_USERNAME="family"
 STATUS_PASSWORD="change-this-password"
 STATUS_SESSION_SECRET="replace-with-a-long-random-string"
@@ -36,15 +35,21 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000).
 
-## Supabase Setup
+## Neon Setup
 
-1. Create a free Supabase project.
-2. Open the SQL editor.
-3. Run the SQL in `supabase/migrations/20260608134200_create_payments.sql`.
-4. Copy the project URL and anon key into `.env.local`.
+1. Create a free [Neon](https://neon.tech) project (Postgres 17 recommended).
+2. Run the SQL in `db/migrations/001_create_payments.sql` against the database.
+3. Copy the pooled connection string into `DATABASE_URL` in `.env.local`.
 
-The app writes to Supabase from server actions only. Do not put the Supabase
-service-role key in `.env.local` or Vercel for this app.
+If you use the Neon CLI, you can also run:
+
+```bash
+npx neonctl@latest init
+npx neonctl@latest env pull
+```
+
+The app connects to Postgres from server actions only. Keep `DATABASE_URL`
+server-side in `.env.local` or Vercel — never expose it to the browser.
 
 ## Features
 
@@ -64,7 +69,7 @@ npm run lint
 npm run build
 ```
 
-Manual flow to check after Supabase is configured:
+Manual flow to check after Neon is configured:
 
 1. Submit a May 2026 payment for one sibling.
 2. Open `/status?month=2026-05-01`, sign in, and confirm that sibling appears under paid.
@@ -73,5 +78,6 @@ Manual flow to check after Supabase is configured:
 
 ## Deploy
 
-Deploy to Vercel and add the same Supabase and status-login environment
-variables in the Vercel project settings.
+Deploy to Vercel and add `DATABASE_URL` plus the status-login environment
+variables in the Vercel project settings. Use Neon's pooled connection string
+for serverless deployments.

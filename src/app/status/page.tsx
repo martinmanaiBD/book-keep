@@ -140,7 +140,7 @@ export default async function StatusPage({ searchParams }: StatusPageProps) {
 
       {!result.ok ? (
         <section className="rounded-[2rem] border border-amber-200 bg-amber-50 p-6 text-amber-950">
-          <h2 className="text-xl font-semibold">Supabase setup needed</h2>
+          <h2 className="text-xl font-semibold">Database setup needed</h2>
           <p className="mt-2 text-sm leading-6">{result.message}</p>
         </section>
       ) : (
