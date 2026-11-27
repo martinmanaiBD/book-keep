@@ -29,6 +29,7 @@ export async function submitPayment(
   const validated = validatePaymentInput({
     payerName: String(formData.get("payerName") ?? ""),
     paymentDate: String(formData.get("paymentDate") ?? ""),
+    paymentMonth: String(formData.get("paymentMonth") ?? ""),
     amount: String(formData.get("amount") ?? ""),
     remarks: String(formData.get("remarks") ?? ""),
   });

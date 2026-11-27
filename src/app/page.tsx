@@ -5,6 +5,7 @@ import {
   getCurrentPaymentDate,
   formatMonthLabel,
   getCurrentPaymentMonth,
+  getPaymentMonthOptions,
 } from "@/lib/payments";
 
 export const dynamic = "force-dynamic";
@@ -12,6 +13,7 @@ export const dynamic = "force-dynamic";
 export default function Home() {
   const currentMonth = getCurrentPaymentMonth();
   const currentDate = getCurrentPaymentDate();
+  const paymentMonthOptions = getPaymentMonthOptions();
 
   return (
     <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-10 px-6 py-10 sm:px-10 lg:py-16">
@@ -47,7 +49,10 @@ export default function Home() {
             Record a payment
           </h2>
         </div>
-        <PaymentForm currentDate={currentDate} />
+        <PaymentForm
+          currentDate={currentDate}
+          paymentMonthOptions={paymentMonthOptions}
+        />
       </section>
     </main>
   );

@@ -13,6 +13,12 @@ export type StoreResult<T> =
   | { ok: true; data: T }
   | { ok: false; message: string };
 
+export type MonthlyCollectionTotal = {
+  month: string;
+  amount: number;
+  payments: number;
+};
+
 function normalizeDateValue(value: unknown): string {
   if (value instanceof Date) {
     return value.toISOString().slice(0, 10);
@@ -154,6 +160,61 @@ export async function getPaymentsForMonth(month: string): Promise<
     return {
       ok: false,
       message: "Could not load payments for this month. Database error.",
+    };
+  }
+}
+
+export async function getMonthlyCollectionTotals(
+  startMonth: string,
+  endMonth: string,
+): Promise<StoreResult<MonthlyCollectionTotal[]>> {
+  const configError = getDatabaseConfigError();
+
+  if (configError) {
+    return {
+      ok: false,
+      message: `${configError} Add DATABASE_URL to view collection trends.`,
+    };
+  }
+
+  try {
+    const sql = getSql();
+    const rows = (await sql`
+      SELECT
+        payment_month,
+        SUM(amount) AS amount,
+        COUNT(*) AS payments
+      FROM payments
+      WHERE payment_month BETWEEN ${startMonth} AND ${endMonth}
+      GROUP BY payment_month
+      ORDER BY payment_month ASC
+    `) as {
+      payment_month: unknown;
+      amount: string | number;
+      payments: string | number;
+    }[];
+
+    return {
+      ok: true,
+      data: rows.map((row) => ({
+        month: normalizeDateValue(row.payment_month),
+        amount: Number(row.amount),
+        payments: Number(row.payments),
+      })),
+    };
+  } catch (error) {
+    console.error("Failed to load monthly collection totals", error);
+
+    if (isPostgresError(error)) {
+      return {
+        ok: false,
+        message: `Could not load collection trends. Database error: ${error.code} - ${error.message}`,
+      };
+    }
+
+    return {
+      ok: false,
+      message: "Could not load collection trends. Database error.",
     };
   }
 }

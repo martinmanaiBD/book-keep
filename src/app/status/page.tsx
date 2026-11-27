@@ -12,7 +12,11 @@ import {
   getPaymentMonthOptions,
   normalizePaymentMonth,
 } from "@/lib/payments";
-import { getPaymentsForMonth } from "@/lib/payment-store";
+import {
+  getMonthlyCollectionTotals,
+  getPaymentsForMonth,
+  type MonthlyCollectionTotal,
+} from "@/lib/payment-store";
 import {
   STATUS_AUTH_COOKIE,
   getStatusAuthConfigError,
@@ -49,7 +53,19 @@ export default async function StatusPage({ searchParams }: StatusPageProps) {
   const monthsForSelectedYear = monthOptions.filter((month) =>
     month.startsWith(`${selectedYear}-`),
   );
-  const result = await getPaymentsForMonth(selectedMonth);
+  const currentMonth = getCurrentPaymentMonth();
+  const trendEndMonth =
+    selectedMonth > currentMonth ? selectedMonth : currentMonth;
+  const trendMonths = monthOptions
+    .filter((month) => month <= trendEndMonth)
+    .slice(-12);
+  const [result, trendResult] = await Promise.all([
+    getPaymentsForMonth(selectedMonth),
+    getMonthlyCollectionTotals(
+      trendMonths[0] ?? selectedMonth,
+      trendMonths.at(-1) ?? selectedMonth,
+    ),
+  ]);
 
   const status = result.ok ? result.data.status : [];
   const paid = status.filter((entry) => entry.record);
@@ -57,6 +73,16 @@ export default async function StatusPage({ searchParams }: StatusPageProps) {
   const collected = paid.reduce(
     (total, entry) => total + (entry.record?.amount ?? 0),
     0,
+  );
+  const totalsByMonth = new Map(
+    (trendResult.ok ? trendResult.data : []).map((entry) => [
+      entry.month,
+      entry,
+    ]),
+  );
+  const trend = trendMonths.map(
+    (month): MonthlyCollectionTotal =>
+      totalsByMonth.get(month) ?? { month, amount: 0, payments: 0 },
   );
 
   return (
@@ -148,8 +174,17 @@ export default async function StatusPage({ searchParams }: StatusPageProps) {
           <section className="grid gap-4 sm:grid-cols-3">
             <SummaryStat label="Paid" value={`${paid.length}/${status.length}`} />
             <SummaryStat label="Not paid" value={`${unpaid.length}`} />
-            <SummaryStat label="Collected" value={formatCurrency(collected)} />
+            <SummaryStat
+              label="Collected this month"
+              value={formatCurrency(collected)}
+            />
           </section>
+
+          <MonthlyCollectionChart
+            totals={trend}
+            selectedMonth={selectedMonth}
+            error={trendResult.ok ? null : trendResult.message}
+          />
 
           <section className="grid gap-6 lg:grid-cols-2">
             <StatusPanel
@@ -266,6 +301,90 @@ function formatMonthName(month: string): string {
     month: "long",
     timeZone: "UTC",
   }).format(new Date(`${month}T00:00:00.000Z`));
+}
+
+function MonthlyCollectionChart({
+  totals,
+  selectedMonth,
+  error,
+}: {
+  totals: MonthlyCollectionTotal[];
+  selectedMonth: string;
+  error: string | null;
+}) {
+  const maximum = Math.max(
+    DEFAULT_PAYMENT_AMOUNT,
+    ...totals.map((entry) => entry.amount),
+  );
+
+  return (
+    <section className="rounded-[2rem] border border-stone-200 bg-white p-6 shadow-sm sm:p-8">
+      <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
+        <div>
+          <p className="text-sm font-semibold uppercase tracking-[0.18em] text-emerald-700">
+            Collection pattern
+          </p>
+          <h2 className="mt-2 text-2xl font-semibold text-stone-950">
+            Monthly collection trend
+          </h2>
+        </div>
+        <p className="text-sm text-stone-500">Up to 12 months</p>
+      </div>
+
+      {error ? (
+        <p className="mt-6 rounded-3xl bg-amber-50 p-4 text-sm text-amber-900">
+          {error}
+        </p>
+      ) : (
+        <div className="mt-8 overflow-x-auto pb-2">
+          <div
+            className="flex h-64 min-w-[640px] items-end gap-3"
+            role="img"
+            aria-label="Monthly collection totals"
+          >
+            {totals.map((entry) => {
+              const height =
+                entry.amount === 0
+                  ? 4
+                  : Math.max(12, Math.round((entry.amount / maximum) * 160));
+              const isSelected = entry.month === selectedMonth;
+
+              return (
+                <div
+                  key={entry.month}
+                  className="flex min-w-12 flex-1 flex-col items-center justify-end gap-2"
+                  title={`${formatMonthLabel(entry.month)}: ${formatCurrency(entry.amount)} from ${entry.payments} payment${entry.payments === 1 ? "" : "s"}`}
+                >
+                  <span className="text-xs font-semibold text-stone-600">
+                    {entry.amount > 0 ? formatCurrency(entry.amount) : "—"}
+                  </span>
+                  <div
+                    className={`w-full rounded-t-2xl transition ${
+                      isSelected ? "bg-emerald-700" : "bg-emerald-200"
+                    }`}
+                    style={{ height }}
+                  />
+                  <span
+                    className={`text-xs ${
+                      isSelected
+                        ? "font-bold text-emerald-800"
+                        : "font-medium text-stone-500"
+                    }`}
+                  >
+                    {new Intl.DateTimeFormat("en", {
+                      month: "short",
+                      year: "2-digit",
+                      timeZone: "UTC",
+                    }).format(new Date(`${entry.month}T00:00:00.000Z`))}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </section>
+  );
 }
 
 function SummaryStat({ label, value }: { label: string; value: string }) {

@@ -38,7 +38,7 @@ Open [http://localhost:3000](http://localhost:3000).
 ## Neon Setup
 
 1. Create a free [Neon](https://neon.tech) project (Postgres 17 recommended).
-2. Run the SQL in `db/migrations/001_create_payments.sql` against the database.
+2. Run the SQL files in `db/migrations/` in number order against the database.
 3. Copy the pooled connection string into `DATABASE_URL` in `.env.local`.
 
 If you use the Neon CLI, you can also run:
@@ -53,9 +53,10 @@ server-side in `.env.local` or Vercel — never expose it to the browser.
 
 ## Features
 
-- `/` records a payment for a sibling, payment date, amount, and optional remarks.
+- `/` records a payment for a sibling, actual payment date, month covered,
+  amount, and optional remarks. The covered month can be up to 12 months ahead.
 - `/status` requires the shared username/password, then shows who has paid
-  and who has not for the selected month.
+  and who has not for the selected month, plus a 12-month collection chart.
 - Each sibling can only be recorded once per month.
 - The default payment amount is RM144.
 

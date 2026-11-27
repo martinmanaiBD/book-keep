@@ -22,6 +22,7 @@ export type PaymentRecord = {
 export type PaymentInput = {
   payerName: string;
   paymentDate: string;
+  paymentMonth: string;
   amount: string;
   remarks?: string;
 };
@@ -41,6 +42,7 @@ export type PaymentStatus = {
 
 export const DEFAULT_PAYMENT_AMOUNT = 144;
 export const FIRST_PAYMENT_MONTH = "2026-05-01";
+export const MAX_FUTURE_PAYMENT_MONTHS = 12;
 export const MAX_REMARKS_LENGTH = 200;
 
 const payerSet = new Set<string>(PAYERS);
@@ -84,17 +86,31 @@ export function getCurrentPaymentDate(today = new Date()): string {
   return currentDate < FIRST_PAYMENT_MONTH ? FIRST_PAYMENT_MONTH : currentDate;
 }
 
-export function getPaymentMonthOptions(today = new Date()): string[] {
+export function getPaymentMonthOptions(
+  today = new Date(),
+  futureMonths = MAX_FUTURE_PAYMENT_MONTHS,
+): string[] {
   const options: string[] = [];
-  const end = getCurrentPaymentMonth(today);
+  const end = addPaymentMonths(getCurrentPaymentMonth(today), futureMonths);
   let cursor = FIRST_PAYMENT_MONTH;
 
   while (cursor <= end) {
     options.push(cursor);
-    cursor = addOneMonth(cursor);
+    cursor = addPaymentMonths(cursor, 1);
   }
 
   return options;
+}
+
+export function addPaymentMonths(month: string, count: number): string {
+  const [year, monthNumber] = month.split("-").map(Number);
+  const date = new Date(Date.UTC(year, monthNumber - 1, 1));
+  date.setUTCMonth(date.getUTCMonth() + count);
+
+  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(
+    2,
+    "0",
+  )}-01`;
 }
 
 export function normalizePaymentDate(value: string): string | null {
@@ -180,7 +196,26 @@ export function validatePaymentInput(
     };
   }
 
-  const paymentMonth = paymentDateToMonth(paymentDate);
+  const paymentMonth = normalizePaymentMonth(input.paymentMonth);
+
+  if (!paymentMonth) {
+    return {
+      ok: false,
+      message: "Choose a valid payment month.",
+    };
+  }
+
+  const latestPaymentMonth = addPaymentMonths(
+    getCurrentPaymentMonth(today),
+    MAX_FUTURE_PAYMENT_MONTHS,
+  );
+
+  if (paymentMonth > latestPaymentMonth) {
+    return {
+      ok: false,
+      message: `Choose a payment month no more than ${MAX_FUTURE_PAYMENT_MONTHS} months ahead.`,
+    };
+  }
 
   const amount = Number(input.amount);
 
@@ -223,15 +258,4 @@ export function buildMonthlyStatus(records: PaymentRecord[]): PaymentStatus[] {
     payerName,
     record: recordsByPayer.get(payerName) ?? null,
   }));
-}
-
-function addOneMonth(month: string): string {
-  const [year, monthNumber] = month.split("-").map(Number);
-  const date = new Date(Date.UTC(year, monthNumber - 1, 1));
-  date.setUTCMonth(date.getUTCMonth() + 1);
-
-  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(
-    2,
-    "0",
-  )}-01`;
 }

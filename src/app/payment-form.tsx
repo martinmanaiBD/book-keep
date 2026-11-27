@@ -4,7 +4,12 @@ import { useActionState, useMemo, useState } from "react";
 import { useFormStatus } from "react-dom";
 
 import { submitPayment, type PaymentActionState } from "@/app/actions";
-import { DEFAULT_PAYMENT_AMOUNT, FIRST_PAYMENT_MONTH, PAYERS } from "@/lib/payments";
+import {
+  DEFAULT_PAYMENT_AMOUNT,
+  FIRST_PAYMENT_MONTH,
+  PAYERS,
+  formatMonthLabel,
+} from "@/lib/payments";
 
 const initialState: PaymentActionState = {
   status: "idle",
@@ -13,9 +18,13 @@ const initialState: PaymentActionState = {
 
 type PaymentFormProps = {
   currentDate: string;
+  paymentMonthOptions: string[];
 };
 
-export function PaymentForm({ currentDate }: PaymentFormProps) {
+export function PaymentForm({
+  currentDate,
+  paymentMonthOptions,
+}: PaymentFormProps) {
   const [state, formAction] = useActionState(submitPayment, initialState);
   const initialDate = parseDateParts(currentDate);
   const [selectedYear, setSelectedYear] = useState(initialDate.year);
@@ -34,7 +43,7 @@ export function PaymentForm({ currentDate }: PaymentFormProps) {
 
   return (
     <form action={formAction} className="space-y-5">
-      <div className="grid gap-5 sm:grid-cols-2">
+      <div className="grid gap-5 lg:grid-cols-3">
         <label className="space-y-2">
           <span className="text-sm font-medium text-stone-700">Who paid?</span>
           <select
@@ -117,6 +126,27 @@ export function PaymentForm({ currentDate }: PaymentFormProps) {
           </div>
           <p className="px-2 text-xs font-medium text-stone-500">
             Defaults to today. Pick the exact day the payment was made.
+          </p>
+        </label>
+
+        <label className="space-y-2">
+          <span className="text-sm font-medium text-stone-700">
+            Month covered
+          </span>
+          <select
+            name="paymentMonth"
+            required
+            defaultValue={`${currentDate.slice(0, 7)}-01`}
+            className="h-16 w-full rounded-3xl border border-stone-200 bg-white px-5 text-base font-semibold text-stone-950 shadow-sm outline-none transition hover:bg-stone-50 focus:border-emerald-600 focus:ring-4 focus:ring-emerald-100"
+          >
+            {paymentMonthOptions.map((month) => (
+              <option key={month} value={month}>
+                {formatMonthLabel(month)}
+              </option>
+            ))}
+          </select>
+          <p className="px-2 text-xs font-medium text-stone-500">
+            Choose a future month when paying in advance.
           </p>
         </label>
       </div>

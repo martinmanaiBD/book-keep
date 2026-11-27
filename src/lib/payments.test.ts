@@ -37,6 +37,7 @@ describe("payment helpers", () => {
     const valid = validatePaymentInput({
       payerName: "Martin",
       paymentDate: "2026-06-08",
+      paymentMonth: "2026-06-01",
       amount: "144",
       remarks: "Done",
     }, new Date("2026-06-08T00:00:00.000Z"));
@@ -58,6 +59,7 @@ describe("payment helpers", () => {
       validatePaymentInput({
         payerName: "Someone else",
         paymentDate: "2026-06-08",
+        paymentMonth: "2026-06-01",
         amount: "144",
       }, new Date("2026-06-08T00:00:00.000Z")).ok,
     ).toBe(false);
@@ -66,6 +68,7 @@ describe("payment helpers", () => {
       {
         payerName: "Martin",
         paymentDate: "2026-06-08",
+        paymentMonth: "2026-06-01",
         amount: "1",
       },
       new Date("2026-06-08T00:00:00.000Z"),
@@ -77,17 +80,18 @@ describe("payment helpers", () => {
     });
   });
 
-  it("rejects future months and oversized remarks", () => {
-    const futureMonth = validatePaymentInput(
+  it("rejects future payment dates and oversized remarks", () => {
+    const futureDate = validatePaymentInput(
       {
         payerName: "Martin",
         paymentDate: "2026-06-09",
+        paymentMonth: "2026-07-01",
         amount: "144",
       },
       new Date("2026-06-08T00:00:00.000Z"),
     );
 
-    expect(futureMonth).toEqual({
+    expect(futureDate).toEqual({
       ok: false,
       message: "Choose a payment date that has already arrived.",
     });
@@ -96,6 +100,7 @@ describe("payment helpers", () => {
       {
         payerName: "Martin",
         paymentDate: "2026-06-08",
+        paymentMonth: "2026-06-01",
         amount: "144",
         remarks: "x".repeat(201),
       },
@@ -105,6 +110,35 @@ describe("payment helpers", () => {
     expect(longRemark).toEqual({
       ok: false,
       message: "Keep remarks under 200 characters.",
+    });
+  });
+
+  it("allows advance payments up to 12 months ahead", () => {
+    const advancePayment = validatePaymentInput(
+      {
+        payerName: "Martin",
+        paymentDate: "2026-06-08",
+        paymentMonth: "2027-06-01",
+        amount: "144",
+      },
+      new Date("2026-06-08T00:00:00.000Z"),
+    );
+
+    expect(advancePayment.ok).toBe(true);
+
+    const tooFarAhead = validatePaymentInput(
+      {
+        payerName: "Martin",
+        paymentDate: "2026-06-08",
+        paymentMonth: "2027-07-01",
+        amount: "144",
+      },
+      new Date("2026-06-08T00:00:00.000Z"),
+    );
+
+    expect(tooFarAhead).toEqual({
+      ok: false,
+      message: "Choose a payment month no more than 12 months ahead.",
     });
   });
 
@@ -132,9 +166,8 @@ describe("payment helpers", () => {
   });
 
   it("lists months from May 2026 through the current payment month", () => {
-    expect(getPaymentMonthOptions(new Date("2026-06-08T00:00:00.000Z"))).toEqual([
-      "2026-05-01",
-      "2026-06-01",
-    ]);
+    expect(
+      getPaymentMonthOptions(new Date("2026-06-08T00:00:00.000Z"), 0),
+    ).toEqual(["2026-05-01", "2026-06-01"]);
   });
 });
